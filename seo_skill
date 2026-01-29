@@ -1,0 +1,193 @@
+```markdown
+# React (Vite) SEO & Open Graph Implementation Guide
+
+## 🎯 Overview
+A robust, reusable infrastructure for SEO and Social Media Previews (Open Graph) in React Single Page Applications (SPA).
+**Key Strategy:** Hybrid Approach.
+1. **Static Fallback (`index.html`):** Ensures basic preview images work on "dumb" bots (WhatsApp/LinkedIn) that don't execute JS.
+2. **Dynamic Injection (`react-helmet-async`):** Manages per-page titles, descriptions, and metadata for Google and browsers.
+
+---
+
+## 🛠️ Prerequisites & Installation
+
+### 1. Install Library
+```bash
+npm install react-helmet-async
+
+```
+
+### 2. Handle React 19 Compatibility (If needed)
+
+If you encounter `ERESOLVE` errors due to peer dependencies, create a `.npmrc` file in the root:
+
+```ini
+# .npmrc
+legacy-peer-deps=true
+
+```
+
+### 3. Environment Variables
+
+Define your production URL in `.env` (crucial for absolute paths):
+
+```env
+VITE_SITE_URL=[https://your-domain.com](https://your-domain.com)
+
+```
+
+---
+
+## 🧩 The Generic Component
+
+Save this as `src/components/SEO.tsx`. It is completely decoupled from specific data sources (JSON) and relies on props.
+
+```tsx
+import { Helmet } from 'react-helmet-async';
+
+interface SEOProps {
+  title: string;
+  description: string;
+  image?: string;      // Optional: Defaults to generic site image
+  keywords?: string;   // Optional
+  lang?: 'he' | 'en';
+  path?: string;       // Current route path (e.g., '/about')
+}
+
+export const SEO = ({ 
+  title, 
+  description, 
+  image = '/og-image.jpg', 
+  keywords = '',
+  lang = 'he',
+  path = ''
+}: SEOProps) => {
+  
+  // 1. Base URL Logic (Prefers Env Var -> Falls back to Localhost)
+  const siteUrl = import.meta.env.VITE_SITE_URL || 'http://localhost:5173';
+  
+  // 2. Construct Absolute URLs (Required for Social Media)
+  const fullUrl = `${siteUrl}${path}`;
+  const fullImage = image.startsWith('http') ? image : `${siteUrl}${image}`;
+  const dir = lang === 'he' ? 'rtl' : 'ltr';
+
+  return (
+    <Helmet>
+      {/* HTML Attributes */}
+      <html lang={lang} dir={dir} />
+      
+      {/* Standard Metadata */}
+      <title>{title}</title>
+      <meta name="description" content={description} />
+      {keywords && <meta name="keywords" content={keywords} />}
+      <link rel="canonical" href={fullUrl} />
+
+      {/* Open Graph (Facebook / WhatsApp / LinkedIn) */}
+      <meta property="og:type" content="website" />
+      <meta property="og:url" content={fullUrl} />
+      <meta property="og:title" content={title} />
+      <meta property="og:description" content={description} />
+      <meta property="og:image" content={fullImage} />
+      <meta property="og:locale" content={lang === 'he' ? 'he_IL' : 'en_US'} />
+
+      {/* Twitter Cards */}
+      <meta name="twitter:card" content="summary_large_image" />
+      <meta name="twitter:title" content={title} />
+      <meta name="twitter:description" content={description} />
+      <meta name="twitter:image" content={fullImage} />
+    </Helmet>
+  );
+};
+
+```
+
+---
+
+## 🚀 Integration Steps
+
+### 1. Setup Provider (`App.tsx`)
+
+Wrap your entire application with `<HelmetProvider>`.
+
+```tsx
+import { HelmetProvider } from 'react-helmet-async';
+
+function App() {
+  return (
+    <HelmetProvider>
+      {/* Your Router / Layout */}
+    </HelmetProvider>
+  );
+}
+
+```
+
+### 2. Add Static Fallback (`index.html`)
+
+**Crucial:** Add these "dumb" tags to `index.html` head. They serve as a backup before React loads.
+
+```html
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="[https://your-domain.com/og-image.jpg](https://your-domain.com/og-image.jpg)" />
+  <meta property="og:title" content="Your Site Name" />
+</head>
+
+```
+
+### 3. Create Default Asset
+
+Place a **1200x630** JPG image named `og-image.jpg` in the `public/` folder.
+
+---
+
+## 💻 Usage Examples
+
+**Home Page:**
+
+```tsx
+<SEO 
+  title="My Brand | Home" 
+  description="Welcome to the best site ever."
+/>
+
+```
+
+**Product Page (Dynamic):**
+
+```tsx
+<SEO 
+  title={`${product.name} | My Brand`}
+  description={product.summary}
+  image={product.imageUrl}
+  path={`/products/${product.id}`}
+  lang="en"
+/>
+
+```
+
+---
+
+## ⚠️ Troubleshooting Checklist
+
+1. **No Image on WhatsApp?**
+* Ensure `og:image` is an **Absolute URL** (starts with `https://`).
+* Verify image dimensions are **1200x630**.
+* WhatsApp caches aggressively. Debug by appending a query param: `your-site.com/?v=2`.
+
+
+2. **Google Verification:**
+* Add the HTML tag provided by Search Console directly to `index.html`.
+
+
+3. **Deployment:**
+* Ensure `VITE_SITE_URL` is set in your hosting provider (Netlify/Vercel) environment variables.
+
+
+
+
+
+```
